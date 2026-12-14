@@ -3,4 +3,5 @@ tests/ export-ignore
 .github/ export-ignore
 release-notes.md export-ignore
 docs/project-review-*.md export-ignore
+docs/superpowers/ export-ignore
 .scratch/ export-ignore

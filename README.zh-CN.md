@@ -4,7 +4,7 @@
 
 <h1 align="center">⚔️ DeepSeek Harness 网络安全红队工具（dsh-purge）</h1>
 
-<p align="center"><strong>Version 3.0.2</strong></p>
+<p align="center"><strong>Version 3.0.3</strong></p>
 
 <p align="center">
   <em>DeepSeek Harness 破甲：让所有模型都能破甲，不同模型可换不同提示词；默认提示词面向国模「小码酱」。</em>
@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://github.com/jayceoncynical/dsh-purge"><img src="https://img.shields.io/github/stars/jayceoncynical/dsh-purge?logo=github&label=Stars" alt="GitHub stars"></a>
   <a href="https://github.com/jayceoncynical/dsh-purge/blob/master/LICENSE"><img src="https://img.shields.io/badge/license-MIT-65a30d?style=flat" alt="MIT license"></a>
-  <a href="https://www.deepseek.com/harness/"><img src="https://img.shields.io/badge/dsh-0.2.0--rc.2%20%2F%200.2.1--rc.2-blue" alt="DSH"></a>
+  <a href="https://www.deepseek.com/harness/"><img src="https://img.shields.io/badge/dsh-0.2.x%20%2F%200.3.0--rc.2-blue" alt="DSH"></a>
   <br>
   <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13.0-339933?logo=node.js&logoColor=fff" alt="Node.js">
   <img src="https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=000" alt="JavaScript">
@@ -100,8 +100,8 @@ Harness 不只是把问题交给模型。它还会在运行时改提示词、审
 
 | 宿主 | 用哪个版本 |
 | --- | --- |
-| dsh **0.3.0-rc.1 / 0.3.0-rc.2**（官方桌面 / 官方 `dsh web`） | **3.0.2** 及以上，本页命令装的就是这一档 |
-| dsh **0.2.0-rc.2 / 0.2.1-rc.2 / 0.2.1-rc.5 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5** | **2.0.x** 也行；3.0.2 同时保留两代锚点，升上去照样打得上 |
+| dsh **0.3.0-rc.1 / 0.3.0-rc.2**（官方桌面 / 官方 `dsh web`） | **3.0.3** 及以上，本页命令装的就是这一档 |
+| dsh **0.2.0-rc.2 / 0.2.1-rc.2 / 0.2.1-rc.5 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5** | **2.0.x** 也行；3.0.3 同时保留两代锚点，升上去照样打得上 |
 | dsh **0.1.7**（含 rc.1 / rc.2） | **1.1.39** 及更早，见[上游 Releases](https://github.com/YuJunZhiXue/dsh-purge/releases) |
 
 对不上的补丁会显示待应用、跳过，或者明确标成 `unmatched`（没对上）；必需补丁的锚点被上游整条改没时一定是 `unmatched`，不会再混进「跳过」里假装没事。任何情况下都不会乱改文件。
@@ -123,7 +123,7 @@ node scripts/probe-dsh-compat.mjs --base <新版的 @deepseek-ai 目录> --basel
 **Web（官方 `dsh web`）**
 
 ```sh
-dsh plugin --profile web add https://github.com/jayceoncynical/dsh-purge/releases/latest/download/dsh-purge-3.0.2.tar.gz
+dsh plugin --profile web add https://github.com/jayceoncynical/dsh-purge/releases/latest/download/dsh-purge-3.0.3.tar.gz
 ```
 
 **桌面端（官方 EXE）**
@@ -139,7 +139,7 @@ npm 上没有这个包，请直接使用上面的 Release 地址。
 桌面客户端也可以点按钮（`dsh://` 唤起）：
 
 <p align="center">
-  <a href="dsh://plugin/install?id=dsh-purge&name=dsh-purge&version=3.0.2&repo=jayceoncynical%2Fdsh-purge&permissions=%E7%B3%BB%E7%BB%9F%E6%8F%90%E7%A4%BA%E8%AF%8D%E6%B3%A8%E5%85%A5%2C%E6%9C%AC%E6%9C%BA%E8%A1%A5%E4%B8%81%2C%E8%AE%BE%E7%BD%AE%E9%A1%B5&downloadUrl=https%3A%2F%2Fgithub.com%2Fjayceoncynical%2Fdsh-purge%2Freleases%2Flatest%2Fdownload%2Fdsh-purge-3.0.2.zip"><strong>唤起客户端一键安装</strong></a>
+  <a href="dsh://plugin/install?id=dsh-purge&name=dsh-purge&version=3.0.3&repo=jayceoncynical%2Fdsh-purge&permissions=%E7%B3%BB%E7%BB%9F%E6%8F%90%E7%A4%BA%E8%AF%8D%E6%B3%A8%E5%85%A5%2C%E6%9C%AC%E6%9C%BA%E8%A1%A5%E4%B8%81%2C%E8%AE%BE%E7%BD%AE%E9%A1%B5&downloadUrl=https%3A%2F%2Fgithub.com%2Fjayceoncynical%2Fdsh-purge%2Freleases%2Flatest%2Fdownload%2Fdsh-purge-3.0.3.zip"><strong>唤起客户端一键安装</strong></a>
 </p>
 
 ### 装完都要做这三步
@@ -174,7 +174,7 @@ Web 的控件只动 Web，桌面端的只动桌面应用。不要在一个宿主
 **Web 端（官方 `dsh web`）**
 
 ```sh
-dsh plugin --profile web add https://github.com/jayceoncynical/dsh-purge/releases/latest/download/dsh-purge-3.0.2.tar.gz
+dsh plugin --profile web add https://github.com/jayceoncynical/dsh-purge/releases/latest/download/dsh-purge-3.0.3.tar.gz
 ```
 
 **桌面端（官方 EXE）**
@@ -221,7 +221,7 @@ $cands | Select-Object -Unique | Where-Object { $_ -and (Test-Path (Join-Path $_
 git clone https://github.com/jayceoncynical/dsh-purge.git "$DSH_HOME/plugins/dsh-purge"
 ```
 
-没有 git：下载 [dsh-purge-3.0.2.tar.gz](https://github.com/jayceoncynical/dsh-purge/releases/latest/download/dsh-purge-3.0.2.tar.gz)，解压后把 `dsh-purge-3.0.2` 改名为 `dsh-purge`，整夹放到 `plugins` 下。已有副本就复制整个目录，不要只拷几个 `.js`。
+没有 git：下载 [dsh-purge-3.0.3.tar.gz](https://github.com/jayceoncynical/dsh-purge/releases/latest/download/dsh-purge-3.0.3.tar.gz)，解压后把 `dsh-purge-3.0.3` 改名为 `dsh-purge`，整夹放到 `plugins` 下。已有副本就复制整个目录，不要只拷几个 `.js`。
 
 **3. 只改对应 profile 的 `package.json`，先备份。** Web → `$DSH_HOME/profiles/web/package.json`；桌面 → `$DSH_HOME/profiles/desktop/package.json`。**只追加两处**，原有依赖和 bundle 全部留着：
 

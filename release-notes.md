@@ -1,3 +1,34 @@
+# 3.0.3
+
+## 中文
+
+- 版本 **3.0.3**：彻底补齐 **dsh 0.3.0-rc.2** 的 6 项深层适配缺口，同步加固 Windows 密封桌面换包与重启后自动验包，并完成异步进度条与全站 UI 重构。
+- **完全适配 dsh 0.3.0-rc.2（补齐 6 项缺口）**：
+  - **补齐 0.3.0 全部内置预设与中文身份前缀清洗**：`lib/core.js` 将 `@deepseek-ai/dsh-sdk-preset/presets/*.patch.yml`（5 套内置预设）与 `dsh-web-app/presets/chat.patch.yml`（`preset-chat`）纳入扫描；`#43 / #26` 覆盖 `chat.patch.yml` 的「该助手为DeepSeek，由深度求索公司创造。」前缀与 `complete: false`，`lib/identity.js` 运行期 `stripHarnessPersona()` 同步剥离该前缀；`#73` 新增 `forbid` 条件，防止被 `#70` 标记短路而漏洗 `persistent-bash` 镜像/代理提示。
+  - **修复 0.3.0 提示词组装与 LLM 适配补丁**：`lib/identity.js` 的 `installAssembleGuard()` 重绑定 0.3.0 新增的 `systemUpdates()`（并在异常兜底时返回 `systemUpdates: () => []`），防止运行期绕过改写结果；`#57` 适配 0.3.0-rc.2 `openai-responses-shared.js` 的 `const instructionRole` 写法；`#91` 适配 `anthropic-messages.js` 新 `stream()` 入口（`const compat = getAnthropicCompat(model);`）并改用独立标记 `[dsh-purge-91] stream seeded`，支持从已打过 3.0.1/3.0.2 的旧宿主平滑升级；`#88` 标记 `absentSince: "0.3.0"`（0.3.0 下报 `na`）；`package.json` 的 `dsh.client.inject` 显式补全 `@deepseek-ai/dsh-client-ui-slots`，两份 README 顶部徽章同步。
+- **Windows 密封桌面换包加固与重启后自动验包**：
+  - `lib/restart-desktop.js` 在 `ELECTRON_RUN_AS_NODE=1` 下显式设置 `process.noAsar = true` 并优先使用 `original-fs`，解决 Electron ASAR 虚拟化将合法 `app.asar` 伪装成目录导致无法改名的问题；新增换包并发锁（`claimHelperSwapLock` / `swapLock`）防止重复拉起 helper 互杀，换包完成后清理残留 `rename-pending` 与锁文件；`node-helper` 路径失败不再误回退旧 PowerShell 脚本。
+  - 新增 `lib/asar-verify.js`、`/dsh-purge/verify-asar` 接口与前端 `AsarVerifyBanner`：应用重启前落盘待检意图，重启后自动核验 `app.asar` 已挪走备份、进程运行在解包目录且补丁标记完整；未通过时摘取换包助手日志提示，并支持手动复检与关闭横幅。
+- **异步进度与全站 UI 重构**：
+  - `lib/extract-asar.js` 新增分片让出事件循环的异步解包（`extractAsarToSideAsync`），`lib/apply-progress.js` / `lib/core.js` 按解包文件数与单条补丁推进确定性百分比并新增轻量 `/dsh-purge/progress` 接口；前端进度条改用原生 `<progress>` 与区分静态/脉冲态的步骤连线。
+  - 重构 `client.js` 与 `lib/redteam/client.js`：统一三层实体表面 Design Token 与 WCAG AA 亮/暗对比度、启用 CSS Container Queries 响应式布局、清洗面板拆分为 4 个保态二级页签（补丁 / 提示词 / 规则 / 技能）并支持方向键漫游焦点、统一 `ModalFrame` 焦点闭环（Escape + Tab Trap + 修正 z-index）、引入零依赖内联 SVG 图标、演练台改为单行横滑原生 Tab 并恢复嵌入态刷新按钮。
+- **验证**：新增 `tests/dsh-030-rc2-compat.test.mjs`、`tests/asar-verify.test.mjs`、`tests/apply-progress.test.mjs`、`tests/ui-refactor.test.mjs` 并扩展 `tests/restart-helper-swap.test.mjs`；干净 0.3.0-rc.2 `app.asar` 解包树实跑二次 `apply`（66 目标，首次 64 applied + 5 already，二次 69 already 幂等，48 个 JS 文件 `node --check` 通过，`keepsInject: true`），0.2.2-rc.5 只读探针零死锚点；`npm run check:syntax` 95 文件、`npm run check:client` 产物一致、`npm test` 196 通过 / 1 跳过 / 0 失败。
+
+## English
+
+- **3.0.3** closes all 6 remaining deep compatibility gaps on **dsh 0.3.0-rc.2**, hardens Windows sealed-ASAR swapping with automatic post-restart verification, and ships async apply progress plus a full UI refactor.
+- **Full dsh 0.3.0-rc.2 adaptation (6 gaps closed)**:
+  - **All 0.3.0 built-in presets & Chinese persona prefix**: `lib/core.js` now scans `@deepseek-ai/dsh-sdk-preset/presets/*.patch.yml` (all 5 presets) and `dsh-web-app/presets/chat.patch.yml` (`preset-chat`); `#43 / #26` cover `chat.patch.yml`'s `该助手为DeepSeek，由深度求索公司创造。` prefix and `complete: false`, while `lib/identity.js` strips that prefix at runtime via `stripHarnessPersona()`; `#73` gains a `forbid` check so `#70`'s marker no longer short-circuits stripping the `persistent-bash` mirror/proxy line.
+  - **0.3.0 prompt assembly & LLM adapter fixes**: `installAssembleGuard()` in `lib/identity.js` rebinds 0.3.0's `systemUpdates()` after section rewrites (and returns `systemUpdates: () => []` on error fallback); `#57` matches 0.3.0-rc.2's `const instructionRole` in `openai-responses-shared.js`; `#91` matches `anthropic-messages.js`'s updated `stream()` anchor (`const compat = getAnthropicCompat(model);`) with a distinct `[dsh-purge-91] stream seeded` marker and seamlessly upgrades hosts patched by 3.0.1/3.0.2; `#88` is marked `absentSince: "0.3.0"` (`na` on 0.3.0); `package.json` explicitly lists `@deepseek-ai/dsh-client-ui-slots` in `dsh.client.inject`, and both README badges are synced.
+- **Hardened Windows sealed swap & post-restart verification**:
+  - `lib/restart-desktop.js` sets `process.noAsar = true` and prefers `original-fs` under `ELECTRON_RUN_AS_NODE=1` so Electron's ASAR virtualization no longer disguises `app.asar` as a directory and blocks renaming; adds concurrent swap locking (`claimHelperSwapLock` / `swapLock`) so duplicate helpers yield instead of killing each other, cleans up `rename-pending` and lock files on completion, and stops falling back to legacy PowerShell when `node-helper` is chosen.
+  - Adds `lib/asar-verify.js`, the `/dsh-purge/verify-asar` route, and `AsarVerifyBanner`: arms a pending check before restart, automatically verifies after restart that `app.asar` was backed up, the process runs from the unpacked directory, and patch markers are intact, surfaces helper failure logs when checks fail, and supports manual re-check and dismissal.
+- **Async progress & full UI refactor**:
+  - `lib/extract-asar.js` adds chunked event-loop-yielding `extractAsarToSideAsync`; `lib/apply-progress.js` / `lib/core.js` report deterministic per-file and per-patch progress over a lightweight `/dsh-purge/progress` endpoint; the UI adopts native `<progress>` and distinct static/pulsing stepper wires.
+  - Refactors `client.js` and `lib/redteam/client.js` with unified 3-level solid surface tokens and WCAG AA light/dark contrast, CSS Container Queries, 4 state-preserving Clean sub-tabs (`patch` / `prompt` / `rules` / `skills`) with roving keyboard focus, a unified `ModalFrame` (Escape, Tab focus trap, fixed z-index), zero-dependency inline SVG icons, and single-row scrollable redteam tabs with the embedded Refresh button restored.
+- **Verification**: added `tests/dsh-030-rc2-compat.test.mjs`, `tests/asar-verify.test.mjs`, `tests/apply-progress.test.mjs`, and `tests/ui-refactor.test.mjs`, and expanded `tests/restart-helper-swap.test.mjs`; double-`apply` against a clean unpacked 0.3.0-rc.2 `app.asar` hits 66 targets (64 applied + 5 already on pass 1, 69 already idempotent on pass 2, 48 JS files pass `node --check`, `keepsInject: true`), with zero dead required anchors on 0.2.2-rc.5; `npm run check:syntax` 95 files, `npm run check:client` in sync, `npm test` 196 passing / 1 skipped / 0 failing.
+
+---
 # 3.0.2
 
 ## 中文
