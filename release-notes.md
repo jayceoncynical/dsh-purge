@@ -1,3 +1,24 @@
+# 3.0.1
+
+## 中文
+
+- 版本 **3.0.1**：只动声明层与复核记录。补丁表、提示词、桌面壳锚点与 3.0.0 逐字一致 —— 除 `package.json`、两份 README 与本文件外，源码零 diff。
+- **适配范围补到 0.3.0-rc.2**：`dshTarget` 增加 `0.3.0-rc.2`，两份 README 的顶部声明与「适配范围」表同步到同一列表。3.0.0 的补丁表在 rc.2 上逐条命中，不需要改任何 pattern。
+- **复核方式（对正式安装包，不只是 npm）**：把官方桌面 0.3.0-rc.2 的 `app.asar` 整个解开（21,420 个文件、391 个 `@deepseek-ai` 包）。rc.1 → rc.2 只有 37 个 `.js` 变化、少 1 个包（`dsh-cua-bundle`），**旧 pattern 失效 0 条、必需补丁全部落空 0 条**；在解包副本上真跑 `apply`，与 rc.1 逐条同值：第一次 58 条落地、第二次 64 条 `already`、`keepsInject: true`、二次内容哈希不变（幂等）。
+- **真实已装宿主**：本机那份 0.3.0-rc.2 解包树（`resources/app`）跑 `patchStatus` 得 **applied 69 / unmatched 0**，只剩 `#71`（这棵树里没有梁神预设，装上就命中）与两条可选补丁按跳过记账。
+- **桌面壳锚点这次核过**：从 `app.asar` 取出未打补丁的 `lib/main.js`（1,050,174 字节；rc.5 是 848,505），`#45 / #83 / #84 / #82` 逐条命中，`#46` 是 `#45` 的接力；按 45→46→83→84→82 顺序跑，五条标记齐全（共 6 个 marker 串），产物 1,053,137 字节、`node --check` 通过，而且与本机已装的 `resources/app/lib/main.js` **SHA-256 逐字节相同**（`6A6149FB…`）—— 说明线上那份就是这张表打出来的。3.0.0 里「桌面壳没法核」的保留意见撤回。
+- **验证**：`npm run check:syntax` 89 文件、`npm run check:client` 产物一致、`npm test` 164 通过 / 1 跳过 / 0 失败。
+
+## English
+
+- **3.0.1** touches the declaration layer and the verification record only. The patch table, prompt text and desktop-shell anchors are byte-identical to 3.0.0 — no source diff outside `package.json`, both READMEs and this file.
+- **Support list extended to 0.3.0-rc.2**: `dshTarget` gains `0.3.0-rc.2`, and both READMEs carry the same list in the header note and the support table. 3.0.0's patch table matches rc.2 entry for entry; no pattern needed changing.
+- **Checked against the real installer, not just npm**: the official desktop 0.3.0-rc.2 `app.asar` was unpacked whole (21,420 files, 391 `@deepseek-ai` packages). rc.1 → rc.2 changes 37 `.js` files and drops one package (`dsh-cua-bundle`), with **zero dead patterns and zero required patches without anchors**; `apply` on the unpacked copy matches rc.1 entry for entry — 58 landed on the first run, 64 `already` on the second, `keepsInject: true`, and the tree content hash is unchanged (idempotent).
+- **The live host**: `patchStatus` on this machine's 0.3.0-rc.2 unpacked tree (`resources/app`) reports **69 applied / 0 unmatched**, with only `#71` (no liangshen preset in this tree) and two optional patches accounted as skipped.
+- **Desktop-shell anchors are verified this time**: the unpatched `lib/main.js` was read out of `app.asar` (1,050,174 bytes, versus 848,505 for rc.5); `#45 / #83 / #84 / #82` land and `#46` chains off `#45` — run 45→46→83→84→82 and all five markers are present (six marker strings in total); the result is 1,053,137 bytes, passes `node --check`, and is **byte-identical (SHA-256) to the installed `resources/app/lib/main.js`** (`6A6149FB…`) — so the live copy is exactly what this table produces. The "desktop shell unverified" caveat from 3.0.0 is withdrawn.
+- **Verification**: `npm run check:syntax` 89 files, `npm run check:client` in sync, `npm test` 164 passing / 1 skipped / 0 failing.
+
+---
 # 3.0.0
 
 ## 中文
