@@ -26,11 +26,15 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 function parseArgs(argv) {
-  const out = { surface: "web", apply: false, json: false };
+  const out = { surface: "web", apply: false, json: false, suggest: false, strict: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--apply") out.apply = true;
     else if (arg === "--json") out.json = true;
+    // 锚点失效时去整棵树里找它现在落在哪个文件：上游改名 / 重新打包时这条最有价值。
+    else if (arg === "--suggest") out.suggest = true;
+    // 连「单条 pattern 失效」也算失败：CI 里想盯住每一条锚点时用。
+    else if (arg === "--strict") out.strict = true;
     else if (arg === "--base") out.base = argv[++i];
     else if (arg === "--baseline") out.baseline = argv[++i];
     else if (arg === "--home") out.home = argv[++i];
@@ -51,6 +55,8 @@ if (args.help || !args.base) {
       "  --home     DSH_HOME；缺省用临时目录，避免读到真实 profile",
       "  --surface   web | desktop（默认 web）",
       "  --apply     在给定树上真打补丁（先在副本上跑）",
+      "  --suggest   死锚点全树搜索，报出它现在落在哪个文件（升级时最省事）",
+      "  --strict    单条 pattern 失效也算失败（默认只认「整条补丁全落空」）",
       "  --json      输出 JSON",
     ].join("\n"),
   );
@@ -109,6 +115,7 @@ function collectRows(aiBase, files = core.targetFiles(aiBase, home)) {
       id: patch.id,
       name: patch.name,
       optional: patch.optional === true,
+      softSettle: patch.softSettle === true,
       absentSince: patch.absentSince || "",
       applicable: core.patchAppliesHere(patch, args.surface),
       absent: Boolean(patch.absentSince) && core.hostAtLeast(patch.absentSince, aiBase),
@@ -141,6 +148,8 @@ function diffRows(oldRows, newRows) {
           patternIndex: index,
           before,
           after,
+          // 同一条补丁还有别的 pattern 命中 → 这条只是被上游改写了，不阻断。
+          covered: other.totalHits > 0,
           absentSince: other.absentSince,
           targetFiles: other.fileCount,
         });
@@ -150,10 +159,91 @@ function diffRows(oldRows, newRows) {
   return out;
 }
 
+/**
+ * 死锚点全树搜索。
+ *
+ * 上游改版最常见的两种漂移是「包改名」和「代码被重新打包成 lib/shared-<hash>.js」。
+ * 这两种情况下 pattern 本身没变、只是落点变了，逐字搜索整棵树就能直接告诉你
+ * 该把哪条 target key 补进 targetFiles()。只搜文本类文件，且跳过超大产物。
+ */
+const SUGGEST_EXTS = /\.(js|mjs|cjs|yml|yaml|json|md)$/;
+const SUGGEST_MAX_BYTES = 1_500_000;
+
+function buildTreeTexts(aiBase) {
+  const out = [];
+  const walk = (dir) => {
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const fp = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name === "node_modules") continue;
+        walk(fp);
+        continue;
+      }
+      if (!entry.isFile() || !SUGGEST_EXTS.test(entry.name)) continue;
+      let stat;
+      try {
+        stat = fs.statSync(fp);
+      } catch {
+        continue;
+      }
+      if (stat.size === 0 || stat.size > SUGGEST_MAX_BYTES) continue;
+      try {
+        out.push([path.relative(aiBase, fp), fs.readFileSync(fp, "utf8")]);
+      } catch {
+        // 读不到就当没有
+      }
+    }
+  };
+  walk(aiBase);
+  return out;
+}
+
+function suggestRelocations(aiBase, patches) {
+  const needles = [];
+  for (const row of patches) {
+    const patch = core.ALL_PATCHES.find((item) => item.id === row.id);
+    for (const [index, rep] of (patch?.replacements || []).entries()) {
+      if (typeof rep.pattern !== "string" || rep.pattern.length < 12) continue;
+      needles.push({ id: row.id, name: row.name, patternIndex: index, needle: rep.pattern });
+    }
+  }
+  if (needles.length === 0) return [];
+  const tree = buildTreeTexts(aiBase);
+  const hits = needles.map((entry) => ({ ...entry, found: [] }));
+  for (const [rel, text] of tree) {
+    for (const entry of hits) {
+      if (entry.found.length >= 3) continue;
+      if (text.includes(entry.needle)) entry.found.push(rel);
+    }
+  }
+  return hits.filter((entry) => entry.found.length > 0);
+}
+
 const statusBefore = await core.patchStatus(base, core.ALL_PATCHES);
 const current = collectRows(base, initialFiles);
 const version = core.hostDshVersion(base);
 const baseVersion = baseline ? core.hostDshVersion(baseline) : "";
+
+/**
+ * 必需补丁「一个锚点都没落地」= 上游把这一行重写了。
+ * 以前这种行会落进 skipped，探针不吭声、面板也灰着，等于假绿。
+ * patchStatus 现在会报 unmatched；这里同时兼容旧返回（用 hit 计数兜底）。
+ */
+const SETTLED_STATUS = new Set(["applied", "already", "na"]);
+const deadRequired = current.rows.filter((row) => {
+  if (!row.applicable || row.absent) return false;
+  if (row.optional || row.softSettle) return false;
+  if (SETTLED_STATUS.has(statusBefore[row.id])) return false;
+  if (row.fileCount === 0 || row.patternCount === 0) return false;
+  return row.totalHits === 0;
+});
+const suggestions = args.suggest ? suggestRelocations(base, deadRequired) : null;
 
 let regressions = null;
 if (baseline) regressions = diffRows(collectRows(baseline).rows, current.rows);
@@ -210,15 +300,9 @@ const result = {
   alreadyPatched,
   targetKeyCount,
   statusById: statusForReport,
-  deadHardPatches: current.rows.filter((row) => (
-    row.applicable
-    && !row.absent
-    && row.fileCount > 0
-    && row.patternCount > 0
-    && row.totalHits === 0
-    && isHard(row)
-    && !settled(row.id)
-  )),
+  // 与插件面板同口径：必需补丁全锚点落空就是失败，不再被 skipped 吞掉。
+  deadHardPatches: deadRequired,
+  suggestions,
   deadOptionalPatches: current.rows.filter((row) => (
     row.applicable
     && !row.absent
@@ -274,12 +358,15 @@ if (args.json) {
 
   if (regressions) {
     console.log("");
-    if (regressions.length === 0) console.log("真回归: 无（旧版命中的 pattern 在新版仍命中）");
+    if (regressions.length === 0) console.log("旧 pattern 失效: 无（旧版命中的 pattern 在新版仍命中）");
     else {
-      console.log(`真回归 (${regressions.length}) — 旧版命中、新版归零:`);
+      const uncovered = regressions.filter((row) => !row.covered);
+      console.log(
+        `旧 pattern 失效 (${regressions.length}) — 旧版命中、新版归零；其中 ${uncovered.length} 条所在补丁已无任何命中:`,
+      );
       for (const row of regressions) {
         console.log(
-          `  #${String(row.id).padEnd(3)} ${row.name.padEnd(40)} pattern#${row.patternIndex} ${row.before}→0  optional=${row.optional}`,
+          `  #${String(row.id).padEnd(3)} ${row.name.padEnd(40)} pattern#${row.patternIndex} ${row.before}→0  ${row.covered ? "补丁另有命中" : "整条补丁落空"}  optional=${row.optional}`,
         );
       }
     }
@@ -288,8 +375,18 @@ if (args.json) {
   console.log("");
   if (result.deadHardPatches.length === 0) console.log("必需补丁全部落空: 无");
   else {
-    console.log(`必需补丁全部落空 (${result.deadHardPatches.length}):`);
+    console.log(`必需补丁全部落空 (${result.deadHardPatches.length}) — 上游把锚点改没了，必须补 pattern:`);
     for (const row of result.deadHardPatches) console.log(`  #${String(row.id).padEnd(3)} ${row.name}`);
+  }
+  if (result.suggestions) {
+    console.log("");
+    if (result.suggestions.length === 0) console.log("锚点搬迁建议: 无（死锚点在整棵树里也找不到）");
+    else {
+      console.log(`锚点搬迁建议 (${result.suggestions.length}) — pattern 没变，只是落点换了:`);
+      for (const entry of result.suggestions) {
+        console.log(`  #${String(entry.id).padEnd(3)} p#${entry.patternIndex} → ${entry.found.join(", ")}`);
+      }
+    }
   }
   if (result.deadOptionalPatches.length) {
     console.log("");
@@ -316,6 +413,13 @@ if (args.json) {
   }
 }
 
-// 只有“真的该命中却归零”才返回失败；空目录/无目标在更早处已 exit 2。
-const hardFailures = result.deadHardPatches.length + (result.regressions?.length ?? 0);
+// 真正的失败只有两种：
+//   1) 某条必需补丁整条一个锚点都没落地（上游把这一行重写了）；
+//   2) --apply 之后重启门禁仍认为提示词没写进宿主。
+// 单条 pattern 失效只是「这条路走不通了」，只要同一条补丁还有别的 pattern 命中就不算回归
+// —— 多版本 pattern 表的常态就是旧 pattern 逐版失效。想逐条盯，用 --strict。
+const singlePatternDrift = (result.regressions?.length ?? 0) > 0 && result.deadHardPatches.length === 0;
+const hardFailures = result.deadHardPatches.length
+  + (args.strict ? (result.regressions?.length ?? 0) : 0);
 if (hardFailures > 0 || (applyReport !== null && keepsInject !== true)) process.exitCode = 1;
+else if (singlePatternDrift) process.exitCode = 0;

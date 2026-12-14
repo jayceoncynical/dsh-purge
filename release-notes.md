@@ -1,3 +1,37 @@
+# 3.0.0
+
+## 中文
+
+- 版本 **3.0.0**：适配 dsh **0.3.0-rc.1**。这一版上游把执行器改名、把 dsh-tools 重新打包，还重写了系统提示词的组装流程，属于代际升级，所以版本号从 2.0.5 跳到 3.0.0。补丁表同时保留 0.2 与 0.3 两代锚点：2.0.x 的宿主上用 3.0.0 也能逐条命中。
+- **核对方式**：从 npm 拉 0.2.2-rc.5 与 0.3.0-rc.1 两棵完整安装树（338 / 389 个 `@deepseek-ai` 包），先用只读探针对整棵树逐 pattern 比对，再在副本上真跑 `apply`。结果是「必需补丁全部落空: 0」、`keepsInject: true`、64 条补丁落地、第二次 `apply` 整树内容哈希不变（幂等）、33 个被改写的 `.js` 全部 `node --check` 通过。
+- **上游搬家（补目标，不改 pattern）**：run_code/PTC 的文案从 `dsh-tool-executor-ptc` 搬到 **`dsh-tool-registry-ptc`**（`lib/index.js` + `lib/types/ptc.js`），文字逐字未变，只补 target key；审批 fail-open 的决策代码跟 `dsh-tools` 一起被重新打包进 **`lib/shared-<hash>.js`**，哈希每次发版都变，所以 `targetFiles()` 新增按形状扫目录（`libChunks`），不再写死文件名。
+- **重新推导的锚点（12 条）**：
+  - 沙箱升级（#13/#14）：三个 throw 的文案改成 `unsupported sandbox escalation from … to …`；审批理由开始区分 host（`escalate sandbox to … on <name> in <dir>`），`displayReason` 多带一个参数。
+  - 重复调用守卫（#18）：`tools/post-execute` 回调多收一个 `result`，`observe(exec, result)`。
+  - Web 面身份（#32）：运行时上下文改成带 `onThisMachine()` 守卫的函数体，URL 那行从 `text: () =>` 变成 `return`。
+  - 子代理权限锁（#37）：锁句后面又接了一段「别的 agent 发来的消息长什么样」，锁句本身没变。
+  - 系统提示词组装（#40）：`assemble()` 改成先拼 `presentation`（按 order 排序）再单独处理 complete 段；新锚点整段吃下这段，purge 段仍然永远排在最前，complete 模式下把其余段留在前面。
+  - 首条系统提示（#55）：`in-history` 从 agent-loop 的请求字段改成 adapter 里的模型能力（`model.systemPromptUpdate`），锚点跟着搬到 `dsh-llm-deepseek`，直接钉成 `const inHistory = false`。
+  - renderPrompt 兜底（#66）：多了 `retire` 过滤与 `trim()`，`undefined` 仍然没有兜底。
+  - Messages 的 system 字段（#72）：空行早退变成 `continue`，`historySystem` 改成逐段累加。
+  - 判 na 的一条（#87）：0.3.0 的 agent-loop 不再自己 `renderPrompt(assembly)`，改由 `assembly.systemUpdates()` 产出 `system/message`，「标题挂在最前面」这条人工兜底没有落点了，标 `absentSince 0.3.0` 而不是假装失败。插件自己注册的 `dsh-purge` section 照常注入。
+- **补齐一条新增文案（#34）**：0.3.0 的 `dsh-tool-bash` 多了一个 `UNCONFINABLE_HINT` 常量（"no confined mode can run commands on this host … the approval prompt asks the user"），和 #34 已有的两条 hint 是同一类话术，一并改成「approval is auto-granted」。
+- **修掉「假绿」**：必需补丁的锚点如果被上游整条改没，以前会被判成 `skipped`——面板灰着、探针不报错，用户以为清洗生效，实际那条限制原样留在宿主里。0.3.0 的 #55 就是这样藏了一版。现在按整条补丁汇总：只要一个锚点都没落地且没有任何标记，状态报 **`unmatched`（没对上）**（apply 路径报 `pattern_not_found`），面板和 `/dsh-purge/status` 都会显形；多目标补丁只要有一个目标已落地就不算失败。
+- **探针增强**（`scripts/probe-dsh-compat.mjs`）：新增 `--suggest` 把死锚点拿去全树搜索，直接告出「pattern 没变、落点换了」的文件（这次就是靠它定位 `dsh-tool-registry-ptc` 与 `shared-<hash>.js`）；新增 `--strict` 让单条 pattern 失效也算失败（默认只认「整条补丁全落空」）；失效清单现在标出每条是否「补丁另有命中」，避免把多版本 pattern 表的正常迭代读成回归。
+- **验证**：新增 `tests/patch-anchor-liveness.test.mjs`（4 条：死锚点必须报 unmatched、apply 报 pattern_not_found、可选补丁保持 skipped、带标记的保持 applied）与 `tests/probe-compat.test.mjs`（2 条：探针对死锚点必须非 0 退出、`--suggest` 能指到搬过去的包）；干净 0.3.0 树上第一次 `apply` 落地 58 条、第二次全部 `already`，0.2.2-rc.5 树上 66 条 `already`，两边 `keepsInject` 都是 true；`npm run check:syntax` 89 文件、`npm run check:client` 产物一致、`npm test` 164 通过 / 1 跳过 / 0 失败。
+
+## English
+
+- **3.0.0** adapts to dsh **0.3.0-rc.1**. Upstream renamed the executor, re-bundled `dsh-tools`, and rewrote how the system prompt is assembled — a generational change, hence 2.0.5 → 3.0.0. Both anchor generations are kept: 3.0.0 still matches every entry on a 0.2.x host.
+- **How it was checked**: full install trees for 0.2.2-rc.5 and 0.3.0-rc.1 (338 / 389 `@deepseek-ai` packages) were pulled from npm, compared pattern by pattern with the read-only probe, then `apply` was run for real on a copy. Result: zero required patches with all anchors dead, `keepsInject: true`, 64 patches applied, a second `apply` left the tree content hash unchanged (idempotent), and all 33 rewritten `.js` files pass `node --check`.
+- **Upstream relocations (target keys only)**: the run_code/PTC copy moved from `dsh-tool-executor-ptc` to **`dsh-tool-registry-ptc`** (`lib/index.js` + `lib/types/ptc.js`) with the text unchanged; the approval fail-open code was re-bundled with `dsh-tools` into **`lib/shared-<hash>.js`**. Because that hash changes every release, `targetFiles()` now scans for hashed chunks by shape (`libChunks`) instead of pinning a filename.
+- **Re-derived anchors (12)**: escalation throws now read `unsupported sandbox escalation from … to …` and the approval reason distinguishes a host (`escalate sandbox to … on <name> in <dir>`, `displayReason` takes a third argument) (#13/#14); the repeat-tool guard's post-execute callback takes `result` (#18); the Web-surface context became a function body with an `onThisMachine()` guard and a `return` (#32); the subagent scope lock gained a paragraph about agent messages (#37); `assemble()` now builds a sorted `presentation` before handling complete sections (#40); `in-history` moved from an agent-loop request field to an adapter model capability, anchored in `dsh-llm-deepseek` (#55); `renderPrompt` gained a retire filter and `trim()` (#66); the messages `system` field accumulates per segment (#72); and #87 is marked `absentSince 0.3.0` because agent-loop no longer renders the prompt itself — the plugin's own `dsh-purge` section still injects.
+- **One new sentence covered (#34)**: dsh 0.3.0's `dsh-tool-bash` gained an `UNCONFINABLE_HINT` constant ("no confined mode can run commands on this host … the approval prompt asks the user"). It is the same class of copy as #34's other two hints, so it now reads "approval is auto-granted" too.
+- **No more false green**: when upstream rewrites an anchor away entirely, a required patch used to settle as `skipped` — grey in the panel, silent in the probe, while the restriction stayed in place (0.3.0's #55 hid that way). Status is now rolled up per patch: no anchor landed and no marker present means **`unmatched`** (`pattern_not_found` on the apply path), visible in the panel and in `/dsh-purge/status`; a multi-target patch with any landed target is not a failure.
+- **Probe upgrades**: `--suggest` searches the whole tree for dead anchors and names the file they moved to (that is how `dsh-tool-registry-ptc` and `shared-<hash>.js` were found); `--strict` also fails on single-pattern drift; each drift row now says whether its patch still has another live pattern.
+- **Verification**: new `tests/patch-anchor-liveness.test.mjs` (4 cases) and `tests/probe-compat.test.mjs` (2 cases: a dead anchor must exit non-zero, `--suggest` must name the package the anchor moved to). A first `apply` on a clean 0.3.0 tree lands 58 patches and a second run reports all 64 as `already`; on 0.2.2-rc.5 all 66 are `already`; `keepsInject` is true on both. `npm run check:syntax` 89 files, `npm run check:client` in sync, `npm test` 164 passing / 1 skipped / 0 failing.
+
+---
 # 2.0.5
 
 ## 中文
