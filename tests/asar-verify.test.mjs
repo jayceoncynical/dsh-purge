@@ -6,6 +6,7 @@ import test from "node:test";
 import {
   armPostRestartVerify,
   clearPendingArm,
+  clearVerifyReport,
   dismissVerifyReport,
   formatVerifyText,
   hasPendingRestartFromPriorBoot,
@@ -269,6 +270,11 @@ test("同进程超时未重启触发 restart_not_completed；clearPendingArm 与
     });
     assert.equal(manual.state, "passed");
     assert.equal(manual.dismissed, false);
+
+    // 还原/卸载时清掉旧验证记录，避免残留过期绿灯
+    assert.equal(clearVerifyReport(env.dshHome), true);
+    assert.equal(readVerifyRecord(env.dshHome), null);
+    assert.equal(clearVerifyReport(env.dshHome), false);
   } finally {
     fs.rmSync(env.root, { recursive: true, force: true });
   }

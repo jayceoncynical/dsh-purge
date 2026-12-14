@@ -175,7 +175,10 @@ test("重启后及手动 app.asar 补丁验证前后端接线契约", () => {
 	assert.match(indexSrc, /path:\s*"\/dsh-purge\/verify-asar"/, "lib/index.js 应暴露 /dsh-purge/verify-asar 路由");
 	assert.match(indexSrc, /asarVerify\.armPostRestartVerify\(/, "lib/index.js 应在重启前埋入 app.asar 重启后验证意图");
 	assert.match(indexSrc, /asarVerify\.resolvePostRestartVerify\(/, "lib/index.js 应在状态与启动期解析重启后验证结果");
+	assert.match(indexSrc, /asarVerify\.clearVerifyReport\(/, "lib/index.js 应在还原与卸载时清理旧验证记录");
 	assert.match(clientSrc, /function AsarVerifyBanner\(/, "client.js 应提供 AsarVerifyBanner 验证结果横幅");
 	assert.match(clientSrc, /\/dsh-purge\/verify-asar/, "client.js 应接入 /dsh-purge/verify-asar 手动复检与关闭接口");
 	assert.match(clientSrc, /"btn\.verify"/, "client.js 应提供验证按钮文案");
+	assert.match(clientSrc, /dismissibleRef\.current/, "ModalFrame 应通过 ref 读取 dismissible 避免切换时重跑焦点陷阱");
+	assert.match(clientSrc, /\[data-autofocus\]:not\(\[disabled\]\)/, "ModalFrame autofocus 应跳过禁用按钮");
 });

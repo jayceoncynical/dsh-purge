@@ -1262,7 +1262,7 @@ select.dshp-field option{background:var(--dshp-surf-0);color:var(--dshp-ink)}
 		function shimKind(v) {
 			if (v === "patched" || v === "n/a") return "ok";
 			if (v === "original") return "wait";
-			if (v === "missing" || !v) return "miss";
+			if (v === "missing" || v === "binary" || !v) return "miss";
 			return "bad";
 		}
 
@@ -1341,6 +1341,8 @@ select.dshp-field option{background:var(--dshp-surf-0);color:var(--dshp-ink)}
 			const cardRef = useRef(null);
 			const onCloseRef = useRef(onClose);
 			onCloseRef.current = onClose;
+			const dismissibleRef = useRef(dismissible);
+			dismissibleRef.current = dismissible;
 
 			useEffect(() => {
 				if (typeof document === "undefined") return undefined;
@@ -1348,12 +1350,12 @@ select.dshp-field option{background:var(--dshp-surf-0);color:var(--dshp-ink)}
 				const card = cardRef.current;
 				if (card) {
 					const focusables = queryFocusable(card);
-					const target = card.querySelector("[data-autofocus]") || focusables[0] || card;
+					const target = card.querySelector("[data-autofocus]:not([disabled])") || focusables[0] || card;
 					try { if (target && typeof target.focus === "function") target.focus(); } catch { /* ignore */ }
 				}
 				const onKeyDown = (e) => {
 					if (e.key === "Escape") {
-						if (dismissible && typeof onCloseRef.current === "function") {
+						if (dismissibleRef.current && typeof onCloseRef.current === "function") {
 							e.preventDefault();
 							e.stopPropagation();
 							onCloseRef.current();
@@ -1388,7 +1390,7 @@ select.dshp-field option{background:var(--dshp-surf-0);color:var(--dshp-ink)}
 						if (prev && prev.isConnected && typeof prev.focus === "function") prev.focus();
 					} catch { /* ignore */ }
 				};
-			}, [dismissible]);
+			}, []);
 
 			const resolvedTheme = theme === "dusk" || theme === "white" ? theme : detectHostTheme();
 			const node = h("div", {

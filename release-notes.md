@@ -1,3 +1,36 @@
+# 3.0.4
+
+## 中文
+
+- 版本 **3.0.4**：集中修复桌面端 `hostFs` 句柄泄漏与 `cmd` 误报、DSH 0.3.x 单参数 `cli.js` 运行时修复失效、已打补丁文件误写备份，以及还原/卸载后验证卡片残留与弹窗焦点抖动。
+- **修复 `hostFs` 缺失 fd 方法导致的 `cmd` 误报红标与句柄泄漏**：
+  - `lib/extract-asar.js` 为 `hostFs` 补齐 `readSync` / `writeSync` / `closeSync` / `fstatSync` / `fsyncSync`（直接走 `diskFs()`），根除 `isTextShim()` 将纯文本 `dsh.cmd` 误判成 `"binary"`（前端标红 `◆ cmd`）并持续泄漏文件句柄的问题，同时修掉 `backupAll()` 占位句柄未关导致 Windows 下 `rename` 报 `EPERM` 无法生成 `.dshpurge.bak` 的根因。
+  - `client.js` 将 `shimKind("binary")` 调整为中性跳过态，与后端 `skipped_binary` 语义一致。
+- **修复桌面端 CLI（`dsh.cmd` / `cli.js`）在 DSH 0.3.x 下的状态识别与修补**：
+  - `lib/desktop.js` 的 `patchOfficialCliRuntimeText()` 同时兼容旧版双参数与 DSH 0.3.x 单参数 `runDesktopCli(...)`，解包后终端 `dsh` 命令正确定位外层 `resources/runtime`；`repairOfficialCliAfterUnpack()` 改用同步 `atomicWriteSync` 写 `.dsh-purge.bak`，消除异步 `atomicCopyFile` 在 Windows 下的抢锁竞态。
+  - `lib/core.js` 的 `shimFileStatus(fp, { desktop: true })` 识别桌面端 `cli entry` 三级回退块状态（`original` / `patched` / `n/a`），不干扰 Web 端的 `shimIsPatched()` 还原逻辑。
+- **防污染备份、过期验证清理与弹窗焦点加固**：
+  - `lib/core.js` 的 `backupAll()` 在新建 `.dshpurge.bak` 前检测目标文件是否已含 `dsh-purge` 标记，防止把已打补丁文件误存为还原基线。
+  - `lib/asar-verify.js` 新增 `clearVerifyReport()`，`lib/index.js` 在 `/dsh-purge/revert`、`/dsh-purge/uninstall`、CLI `/purge revert`/`uninstall` 及非自动重启的重新写入分支自动清理 `asar-verify.json`，不再残留过期的绿色验证通过横幅。
+  - `client.js` 的 `ModalFrame` 改用 `dismissibleRef` 并跳过禁用按钮的 `[data-autofocus]`，消除卸载确认弹窗切换禁用态时的焦点抖动。
+- **验证**：新增 `tests/shim-status.test.mjs`（5 条）并扩展 `tests/asar-verify.test.mjs`、`tests/ui-refactor.test.mjs`；`npm run check:syntax` 96 文件、`npm run check:client` 产物一致、`npm test` 201 通过 / 1 跳过 / 0 失败，无 FTS5 兼容测试通过。
+
+## English
+
+- **3.0.4** fixes the Windows `hostFs` handle leak and false red `cmd` badge, restores DSH 0.3.x desktop CLI runtime repair, prevents polluted `.dshpurge.bak` backups, clears stale verification banners on revert/uninstall, and stabilizes modal focus handling.
+- **Fix `hostFs` missing fd methods (`◆ cmd` false alarm & handle leaks)**:
+  - `lib/extract-asar.js` now exposes `readSync`, `writeSync`, `closeSync`, `fstatSync`, and `fsyncSync` on `hostFs` (delegated to `diskFs()`), eliminating the `TypeError` in `isTextShim()` that misclassified plain-text `dsh.cmd` as `"binary"` and leaked open handles (which also caused `EPERM` on Windows `dsh.cmd` / `backupAll()` renames).
+  - `client.js` maps `shimKind("binary")` to the neutral skipped state to match `skipped_binary`.
+- **Fix DSH 0.3.x desktop CLI (`dsh.cmd` / `cli.js`) repair & status detection**:
+  - `patchOfficialCliRuntimeText()` in `lib/desktop.js` now supports both legacy 2-arg and DSH 0.3.x 1-arg `runDesktopCli(...)` invocations so unpacked desktop CLI resolves the outer `resources/runtime`; `repairOfficialCliAfterUnpack()` writes `.dsh-purge.bak` synchronously via `atomicWriteSync` instead of an unawaited async `atomicCopyFile`.
+  - `shimFileStatus(fp, { desktop: true })` in `lib/core.js` detects desktop `cli entry` fallback blocks (`original` / `patched` / `n/a`) without affecting Web `shimIsPatched()`.
+- **Backup guard, stale verification cleanup & modal focus stability**:
+  - `backupAll()` in `lib/core.js` skips creating `.dshpurge.bak` when a file already contains the `dsh-purge` marker so already-patched files never pollute the restore baseline.
+  - `lib/asar-verify.js` adds `clearVerifyReport()`, wired into `/dsh-purge/revert`, `/dsh-purge/uninstall`, CLI `/purge revert`/`uninstall`, and non-auto-restarting applies so stale green verification banners never linger.
+  - `ModalFrame` in `client.js` tracks `dismissible` via a ref and skips disabled buttons for `[data-autofocus]`, avoiding focus-trap bounce when toggling busy states.
+- **Verification**: added `tests/shim-status.test.mjs` (5 tests) and expanded `tests/asar-verify.test.mjs` and `tests/ui-refactor.test.mjs`; `npm run check:syntax` 96 files, `npm run check:client` in sync, `npm test` 201 passing / 1 skipped / 0 failing, and no-FTS5 store integrity check passing.
+
+---
 # 3.0.3
 
 ## 中文
