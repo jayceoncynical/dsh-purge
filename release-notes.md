@@ -1,3 +1,22 @@
+# 3.0.2
+
+## 中文
+
+- 修掉「点应用 + 重启后 app.asar 还是原版」。Windows 密封桌面以前只走 wscript / PowerShell：这两条都是「detached 拉起外部解释器」，本机实测**根本不执行**——不抛错、不落任何标记文件，换包锁的心跳一次都没跳；宿主还在 1.5 秒后自己 `process.exit`，于是助手没起来、asar 没挪走，用户看到的是「应用成功、重启后还是原版」。
+- **改法**：Windows 密封换包统一改走 **node helper**（`lib/restart-desktop.js`）——它自己 kill 客户端、把 `app.asar` 挪成 `.bak`、补 `app.asar.unpacked` 里的原生文件、再重新拉起。helper 是 `process.execPath`（node）子进程，实测**能活过宿主退出**；宿主不再抢跑退出，避免「宿主先死、助手没起来」。PowerShell 只留作 spawn 失败兜底。
+- **helper 补一步**：`app.asar.unpacked` 里的原生文件（0.3.0 的 `node-addon-require-builtin` 等）不在归档正文，解开目录要能启动必须先补进 `resources/app`；老 PowerShell 脚本里有这步，node helper 现在同样做。
+- **验证**：新增 `tests/restart-helper-swap.test.mjs`（4 条）：平台判定走 helper、helper 真把 `app.asar` 挪成 `.bak` 并补齐 unpacked 原生文件、asar 已不在时幂等退出、`scheduleAsarSwapRestart` 返回 `node-helper` 且 asar 真被挪走。全套 `npm test` 167 通过 / 1 跳过 / 0 失败。
+- 3.0.1 的声明层（`dshTarget` 含 `0.3.0-rc.1` / `0.3.0-rc.2`）不变。
+
+## English
+
+- Fixes "Apply succeeds, the restart still runs the stock app.asar". The Windows sealed desktop used only wscript / PowerShell; both are detached external interpreters, and on this machine they **never execute** — no error, no marker file, the swap-lock heartbeat never ticks — while the host `process.exit`s 1.5 s later. The helper never starts, the asar is never moved, and the user sees the stock host again.
+- **The fix**: the Windows sealed swap now goes through the **node helper** (`lib/restart-desktop.js`), which kills the client, renames `app.asar` to `.bak`, overlays the unpacked natives, and relaunches. The helper is a `process.execPath` (node) child, which provably **survives the host's exit**; the host no longer exits first. PowerShell remains only as a spawn-failure fallback.
+- **One more helper step**: files under `app.asar.unpacked` (0.3.0's `node-addon-require-builtin`, etc.) are not in the archive body and must be overlaid into `resources/app` before it can boot; the old PowerShell script did this, and the node helper now does too.
+- **Verification**: new `tests/restart-helper-swap.test.mjs` (4 cases): the platform decision picks the helper, the helper really renames `app.asar` to `.bak` and overlays the unpacked native file, a second run is a no-op, and `scheduleAsarSwapRestart` reports `node-helper` with the asar actually moved. Full `npm test`: 167 passing / 1 skipped / 0 failing.
+- The 3.0.1 declaration layer (`dshTarget` covering `0.3.0-rc.1` / `0.3.0-rc.2`) is unchanged.
+
+---
 # 3.0.1
 
 ## 中文

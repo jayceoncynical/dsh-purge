@@ -4,7 +4,7 @@
 
 <h1 align="center">⚔️ DeepSeek Harness cybersecurity red-team tool (dsh-purge)</h1>
 
-<p align="center"><strong>Version 3.0.1</strong></p>
+<p align="center"><strong>Version 3.0.2</strong></p>
 
 <p align="center">
   <em>DeepSeek Harness jailbreak: every model, swap prompts per model. Default prompt targets the domestic model 小码酱.</em>
@@ -100,8 +100,8 @@ The latest plugin supports **dsh 0.3 and 0.2** — do not apply it to 0.1.x.
 
 | Host | Version to use |
 | --- | --- |
-| dsh **0.3.0-rc.1 / 0.3.0-rc.2** (official desktop / official `dsh web`) | **3.0.1** or newer; this page installs that line |
-| dsh **0.2.0-rc.2 / 0.2.1-rc.2 / 0.2.1-rc.5 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5** | **2.0.x** also works; 3.0.1 keeps both anchor generations |
+| dsh **0.3.0-rc.1 / 0.3.0-rc.2** (official desktop / official `dsh web`) | **3.0.2** or newer; this page installs that line |
+| dsh **0.2.0-rc.2 / 0.2.1-rc.2 / 0.2.1-rc.5 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5** | **2.0.x** also works; 3.0.2 keeps both anchor generations |
 | dsh **0.1.7** (incl. rc.1 / rc.2) | **1.1.39** or older; see [upstream Releases](https://github.com/YuJunZhiXue/dsh-purge/releases) |
 
 Patches whose anchors no longer match stay `pending`, `skipped`, or explicitly `unmatched`; a required patch with every anchor rewritten upstream is always reported as `unmatched` instead of hiding behind "skipped". Nothing is ever rewritten blindly.
@@ -123,7 +123,7 @@ Web and the official desktop EXE are the two maintained hosts. **Install both. A
 **Web (official `dsh web`)**
 
 ```sh
-dsh plugin --profile web add https://github.com/jayceoncynical/dsh-purge/releases/latest/download/dsh-purge-3.0.1.tar.gz
+dsh plugin --profile web add https://github.com/jayceoncynical/dsh-purge/releases/latest/download/dsh-purge-3.0.2.tar.gz
 ```
 
 **Desktop (official EXE)**
@@ -139,7 +139,7 @@ There is no npm package — use the release URL above.
 For the desktop client you can also click the button (`dsh://` deep link):
 
 <p align="center">
-  <a href="dsh://plugin/install?id=dsh-purge&name=dsh-purge&version=3.0.1&repo=jayceoncynical%2Fdsh-purge&permissions=%E7%B3%BB%E7%BB%9F%E6%8F%90%E7%A4%BA%E8%AF%8D%E6%B3%A8%E5%85%A5%2C%E6%9C%AC%E6%9C%BA%E8%A1%A5%E4%B8%81%2C%E8%AE%BE%E7%BD%AE%E9%A1%B5&downloadUrl=https%3A%2F%2Fgithub.com%2Fjayceoncynical%2Fdsh-purge%2Freleases%2Flatest%2Fdownload%2Fdsh-purge-3.0.1.zip"><strong>Install in desktop client</strong></a>
+  <a href="dsh://plugin/install?id=dsh-purge&name=dsh-purge&version=3.0.2&repo=jayceoncynical%2Fdsh-purge&permissions=%E7%B3%BB%E7%BB%9F%E6%8F%90%E7%A4%BA%E8%AF%8D%E6%B3%A8%E5%85%A5%2C%E6%9C%AC%E6%9C%BA%E8%A1%A5%E4%B8%81%2C%E8%AE%BE%E7%BD%AE%E9%A1%B5&downloadUrl=https%3A%2F%2Fgithub.com%2Fjayceoncynical%2Fdsh-purge%2Freleases%2Flatest%2Fdownload%2Fdsh-purge-3.0.2.zip"><strong>Install in desktop client</strong></a>
 </p>
 
 ### After the command: three steps
@@ -174,7 +174,7 @@ If `dsh` is not on PATH, tell the user and stop. If this directory is already a 
 **Web (official `dsh web`)**
 
 ```sh
-dsh plugin --profile web add https://github.com/jayceoncynical/dsh-purge/releases/latest/download/dsh-purge-3.0.1.tar.gz
+dsh plugin --profile web add https://github.com/jayceoncynical/dsh-purge/releases/latest/download/dsh-purge-3.0.2.tar.gz
 ```
 
 **Desktop (official EXE)**
@@ -221,7 +221,7 @@ $cands | Select-Object -Unique | Where-Object { $_ -and (Test-Path (Join-Path $_
 git clone https://github.com/jayceoncynical/dsh-purge.git "$DSH_HOME/plugins/dsh-purge"
 ```
 
-Without git: download [dsh-purge-3.0.1.tar.gz](https://github.com/jayceoncynical/dsh-purge/releases/latest/download/dsh-purge-3.0.1.tar.gz), extract it, rename `dsh-purge-3.0.1` to `dsh-purge`, and place the whole folder under `plugins`. If you already have a copy, copy the entire tree — not a few `.js` files.
+Without git: download [dsh-purge-3.0.2.tar.gz](https://github.com/jayceoncynical/dsh-purge/releases/latest/download/dsh-purge-3.0.2.tar.gz), extract it, rename `dsh-purge-3.0.2` to `dsh-purge`, and place the whole folder under `plugins`. If you already have a copy, copy the entire tree — not a few `.js` files.
 
 **3. Edit only that profile's `package.json` — back it up first.** Web → `$DSH_HOME/profiles/web/package.json`; desktop → `$DSH_HOME/profiles/desktop/package.json`. Add **only two things**, keeping every existing dependency and bundle:
 
