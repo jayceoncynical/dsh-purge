@@ -200,3 +200,95 @@ test("显式整体重建前会备份用户预设", () => {
   assert.equal(fs.existsSync(backup), true);
   assert.equal(fs.readFileSync(backup, "utf8").includes("KEEP_ME"), true);
 });
+
+test("红队预设 0.4.0-rc.1 可挂载：不启用已移除 workflow / list-agents 包且声明 modelSelection", () => {
+  const def = comp.readPresetDefinition("redteam", presetDir);
+  const flat = flatten(def.plugins);
+  const forbiddenEnabled = new Set([
+    "@deepseek-ai/dsh-workflow-ptc",
+    "@deepseek-ai/dsh-workflow-worker-thread",
+    "@deepseek-ai/dsh-tool-subagent-control/list-agents",
+    "@deepseek-ai/dsh-tool-workflow",
+    "@deepseek-ai/dsh-tool-ralph",
+  ]);
+  const badEnabled = flat
+    .filter((row) => row.disabled !== true && forbiddenEnabled.has(row.name))
+    .map((row) => `${row.id}:${row.name}`);
+  assert.deepEqual(badEnabled, [], "红队预设模板不得启用 0.4.0-rc.1 已移除或未导出的包");
+
+  const delegation = flat.find((row) => row.id === "delegation");
+  assert.equal(delegation?.isolate?.workflowEngine, undefined, "delegation 组不应再隔离已移除的 workflowEngine");
+
+  const spawn = toolRows(def).find((row) => row.config?.toolName === "subagent");
+  assert.equal(spawn?.config?.modelSelection, true, "0.4.0 tool-subagent 应声明 modelSelection: true");
+  assert.equal(spawn?.config?.modelSelectionSettings, true, "0.2.x/0.3.x 仍保留 modelSelectionSettings: true");
+});
+
+test("存量 3.0.4 用户预设平滑就地迁移：禁用 workflow-ptc 与 tool-subagent-list-agents，保留用户扩展", () => {
+  const { home, osHome } = tempHome();
+  const dir = path.join(home, ".agent-presets", "redteam");
+  fs.mkdirSync(dir, { recursive: true });
+  const legacy304 = [
+    "- id: delegation",
+    "  name: cordis:group",
+    "  group: true",
+    "  config:",
+    "    - id: tool-subagent-control",
+    "      name: '@deepseek-ai/dsh-tool-subagent-control'",
+    "      disabled: false",
+    "    - id: tool-subagent-list-agents",
+    "      name: '@deepseek-ai/dsh-tool-subagent-control/list-agents'",
+    "      disabled: false",
+    "    - id: tool-subagent",
+    "      name: '@deepseek-ai/dsh-tool-subagent'",
+    "      disabled: false",
+    "      config:",
+    "        provider: spawn",
+    "        toolName: subagent",
+    "        modelSelectionSettings: true",
+    "        maxDepth: 1",
+    "        backgroundMode: continuable",
+    "    - id: tool-subagent-fork",
+    "      name: '@deepseek-ai/dsh-tool-subagent'",
+    "      disabled: false",
+    "      config:",
+    "        provider: fork",
+    "        toolName: subagent_fork",
+    "        maxDepth: 1",
+    "        backgroundMode: continuable",
+    "    - id: workflow-worker-thread",
+    "      name: '@deepseek-ai/dsh-workflow-worker-thread'",
+    "      disabled: false",
+    "    - id: workflow-ptc",
+    "      name: '@deepseek-ai/dsh-workflow-ptc'",
+    "      config:",
+    "        provider: spawn",
+    "    - id: tool-workflow",
+    "      name: '@deepseek-ai/dsh-tool-workflow'",
+    "      disabled: true",
+    "    - id: tool-ralph",
+    "      name: '@deepseek-ai/dsh-tool-ralph'",
+    "      disabled: true",
+    "- id: custom-user-plugin",
+    "  name: custom-user-plugin",
+    "  config:",
+    "    note: USER_CUSTOM_KEEP_040",
+    "",
+  ].join("\n");
+  fs.writeFileSync(path.join(dir, "agent.cordis.yml"), legacy304, "utf8");
+  fs.copyFileSync(path.join(presetDir, "preset.yml"), path.join(dir, "preset.yml"));
+
+  const { provided } = runApply(redteam, home, osHome);
+  assert.equal(provided.redteamMode.preset.action, "repaired", "存量预设应就地修复而不是整份覆盖");
+  const after = fs.readFileSync(path.join(dir, "agent.cordis.yml"), "utf8");
+  assert.ok(after.includes("USER_CUSTOM_KEEP_040"), "迁移不得覆盖用户自定义插件行");
+  assert.equal(fs.existsSync(path.join(dir, "agent.cordis.yml.dshpurge.bak")), true, "迁移前应生成 .dshpurge.bak");
+
+  const def = comp.readPresetDefinition("redteam", dir);
+  const flat = flatten(def.plugins);
+  for (const id of ["workflow-ptc", "workflow-worker-thread", "tool-subagent-list-agents", "tool-workflow", "tool-ralph"]) {
+    assert.equal(flat.find((row) => row.id === id)?.disabled, true, `${id} 必须被就地禁用`);
+  }
+  const spawn = toolRows(def).find((row) => row.config?.toolName === "subagent");
+  assert.equal(spawn?.config?.modelSelection, true, "迁移后应补齐 modelSelection: true");
+});

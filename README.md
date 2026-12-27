@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://github.com/jayceoncynical/dsh-purge"><img src="https://img.shields.io/github/stars/jayceoncynical/dsh-purge?logo=github&label=Stars" alt="GitHub stars"></a>
   <a href="https://github.com/jayceoncynical/dsh-purge/blob/master/LICENSE"><img src="https://img.shields.io/badge/license-MIT-65a30d?style=flat" alt="MIT license"></a>
-  <a href="https://www.deepseek.com/harness/"><img src="https://img.shields.io/badge/dsh-0.2.x%20%2F%200.3.0--rc.2-blue" alt="DSH"></a>
+  <a href="https://www.deepseek.com/harness/"><img src="https://img.shields.io/badge/dsh-0.2.x%20%2F%200.3.0--rc.2%20%2F%200.4.0--rc.1-blue" alt="DSH"></a>
   <br>
   <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13.0-339933?logo=node.js&logoColor=fff" alt="Node.js">
   <img src="https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=000" alt="JavaScript">
@@ -23,7 +23,7 @@
   <a href="README.md">English</a> | <a href="README.zh-CN.md">中文</a>
 </p>
 
-> **Official Web and the official desktop app are both supported.** Official `dsh web` uses profile `web`. The official desktop EXE (DeepSeek Harness **0.2.0-rc.2 / 0.2.1-rc.2 / 0.2.1-rc.5 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5 / 0.3.0-rc.1 / 0.3.0-rc.2**) uses profile `desktop`. Install and Apply them separately. This release targets dsh 0.3 and 0.2. Older dsh builds need the matching older plugin. Community Desktop is not maintained.
+> **Official Web and the official desktop app are both supported.** Official `dsh web` uses profile `web`. The official desktop EXE (DeepSeek Harness **0.2.0-rc.2 / 0.2.1-rc.2 / 0.2.1-rc.5 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5 / 0.3.0-rc.1 / 0.3.0-rc.2 / 0.4.0-rc.1**) uses profile `desktop`. Install and Apply them separately. This release targets dsh 0.4, 0.3, and 0.2. Older dsh builds need the matching older plugin. Community Desktop is not maintained.
 >
 > Adding the plugin to a profile does not patch the host. Click **dsh-purge** beside the session title → **Clean** → **Apply**. A successful Apply restarts; an unfinished Apply does not. After the restart, start a new chat — that is when the inject enters the session.
 >
@@ -96,12 +96,13 @@ This project builds on code that [YuJunZhiXue/dsh-purge](https://github.com/YuJu
 
 ## Supported hosts
 
-The latest plugin supports **dsh 0.3 and 0.2** — do not apply it to 0.1.x.
+The latest plugin supports **dsh 0.4, 0.3, and 0.2** — do not apply it to 0.1.x.
 
 | Host | Version to use |
 | --- | --- |
-| dsh **0.3.0-rc.1 / 0.3.0-rc.2** (official desktop / official `dsh web`) | **3.0.4** or newer; this page installs that line |
-| dsh **0.2.0-rc.2 / 0.2.1-rc.2 / 0.2.1-rc.5 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5** | **2.0.x** also works; 3.0.4 keeps both anchor generations |
+| dsh **0.4.0-rc.1** (official desktop / official `dsh web`) | **3.0.4** (with `0.4.0-rc.1` adaptation) or newer; this page installs that line |
+| dsh **0.3.0-rc.1 / 0.3.0-rc.2** (official desktop / official `dsh web`) | **3.0.4** or newer; keeps full 0.4 / 0.3 / 0.2 anchor generations |
+| dsh **0.2.0-rc.2 / 0.2.1-rc.2 / 0.2.1-rc.5 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5** | **2.0.x** also works; 3.0.4 keeps all anchor generations |
 | dsh **0.1.7** (incl. rc.1 / rc.2) | **1.1.39** or older; see [upstream Releases](https://github.com/YuJunZhiXue/dsh-purge/releases) |
 
 Patches whose anchors no longer match stay `pending`, `skipped`, or explicitly `unmatched`; a required patch with every anchor rewritten upstream is always reported as `unmatched` instead of hiding behind "skipped". Nothing is ever rewritten blindly.
