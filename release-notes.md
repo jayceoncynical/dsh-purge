@@ -1,3 +1,40 @@
+# 3.0.5
+
+## 中文
+
+- 版本 **3.0.5**：完整适配 **DeepSeek Harness 0.4.0-rc.1**（含 `@deepseek-ai/cordis@~4.3.0` 与 `@earendil-works/pi-ai@1.11.0`），同时保留对 `0.3.0-rc.1 / 0.3.0-rc.2` 与 `0.2.x` 宿主的向后兼容。
+- **宿主补丁适配与防假绿加固（`lib/patch-defs.js` / `lib/core.js`）**：
+  - **`#25 HARNESS_IDENTITY_STRIP`（解除重启门禁阻断）**：适配 `0.4.0-rc.1` 将 `includeHarnessIdentity` 改为 `.volatile()` 与箭头函数 `text` 渲染；`lib/core.js` 新增 `hasForbiddenMarker()` 在 `filePatchSettled` 开头拦截 `forbid` 残留并将 `#25` 移出软结算豁免，确保 `hostPromptKeepsInject` 恢复为 `true`。
+  - **`#19 TOOL_RESULT_PRUNER_DISABLED`**：适配 `dsh-compaction-tool-result-pruner` 新增 `limits` 参数的 `pruneContent(blocks, limits)` 签名。
+  - **`#9 APPROVAL_AUTO_GRANT`**：适配 `dsh-user-approval` 在 `decide()` 中新增的 `pauseId` / `agent/paused` 派发路径，在暂停前直返 `"allowed-once"`，并加 `forbid` 阻断 `lib/types/index.js` 掩盖 `lib/index.js` 假绿。
+  - **`#26 MINIMAL_PERSONA_PURGE`**：适配 `0.4.0-rc.1` 在 `minimal.patch.yml` 插入 `tool-fs`（`readImage: true`）与 `compaction` 后的新布局，在 `tool-fs` 前注入 `agent-instructions` 并保留官方 `tool-fs`。
+  - **`#36 / #60 / #82`**：适配下沉至 `dsh-sandbox` 的集中式 `ESCALATION_SCHEMA_FIELDS` / `retryJustification`、`dsh-tool-registry-ptc` 更新后的 `escalationGuidance` 与新增的 `remoteDenialGuidance`，以及桌面壳 `stream-protocol` 双命名导入顺序。
+- **运行时 `agent/request-finish` 自动重试适配（`lib/continue-retry.js`）**：
+  - 在保留旧版 `agent/request-error` 监听的同时接入 `0.4.0-rc.1` 新的 `agent/request-finish` 事件，严格先校验 `reason.kind === "error" || reason.kind === "aborted"` 再按 `retryMax` 触发瞬时错误重试，防止成功请求死循环重发并在 `dispose()` 同步解绑。
+- **红队预设可挂载性与子智能体运行时适配（`presets/redteam/` / `lib/redteam/`）**：
+  - 模板移除 `0.4.0-rc.1` 已删除的 `workflow-ptc` / `workflow-worker-thread` / `workflowEngine` 隔离域及未导出的 `tool-subagent-list-agents`，保留 `disabled: true` 的 `tool-workflow` / `tool-ralph` 兼顾 `0.2.x` 叶子约束，并为 `tool-subagent` 补齐 `modelSelection: true`。
+  - `needsCompositionRepair` 不再强制要求 `workflow-ptc`，`repairDelegation` 不再强启 `tool-subagent-list-agents`；`migrateSubagentConfig` 就地将存量用户预设中的废弃行置为 `disabled: true` 并补齐 `modelSelection: true`（保留用户自定义配置并生成 `.dshpurge.bak`）。
+  - `lib/redteam/tools.js` 与 `lib/redteam/ui.js` 兼容 `0.4.0` 的 `subagents.listDescendants`（结合 `ctx.get('agents')` 排除 `idle` 驻留会话）；`subagent/end` 改为 `{ global: true }` 监听并支持单参数 `(info)` 自动释放并发预留。
+- **验证**：新增 `tests/dsh-040-rc1-compat.test.mjs`（9 条）并扩展 `tests/redteam-preset-fields.test.mjs`；三代宿主只读探针（`0.4.0-rc.1` / `0.3.0-rc.2` / `0.2.2-rc.5`）必需补丁落空均为 0，`0.4.0-rc.1` 隔离副本双遍 `apply` 64 条 100% 幂等、`hostPromptKeepsInject: true`、42 个改写 JS 零语法错误；`npm run check:syntax` 97 文件、`npm run check:client` 产物一致、`npm test` 212 通过 / 1 跳过 / 0 失败，无 FTS5 兼容测试 8/8 通过。
+
+## English
+
+- **3.0.5** adds full compatibility for **DeepSeek Harness 0.4.0-rc.1** (including `@deepseek-ai/cordis@~4.3.0` and `@earendil-works/pi-ai@1.11.0`) while preserving backward compatibility with `0.3.0-rc.1 / 0.3.0-rc.2` and `0.2.x` hosts.
+- **Host patches & anti-false-green guard (`lib/patch-defs.js` / `lib/core.js`)**:
+  - **`#25 HARNESS_IDENTITY_STRIP` (unblocks restart gate)**: matches `0.4.0-rc.1`'s volatile `includeHarnessIdentity` arrow-function section; `lib/core.js` adds `hasForbiddenMarker()` at the top of `filePatchSettled` and removes `#25` from soft-settle so `hostPromptKeepsInject` returns `true` and remaining forbidden strings can never false-green.
+  - **`#19 TOOL_RESULT_PRUNER_DISABLED`**: adapts to `pruneContent(blocks, limits)` in `dsh-compaction-tool-result-pruner`.
+  - **`#9 APPROVAL_AUTO_GRANT`**: adapts `dsh-user-approval`'s `decide()` before `pauseId` / `agent/paused` emission and adds `forbid` so `lib/types/index.js` never masks an unpatched `lib/index.js`.
+  - **`#26 MINIMAL_PERSONA_PURGE`**: adapts to `0.4.0-rc.1`'s `minimal.patch.yml` inserting `tool-fs` (`readImage: true`) and `compaction` between `persona` and `persistent-shell`, injecting `agent-instructions` ahead of `tool-fs` while keeping the stock `tool-fs`.
+  - **`#36 / #60 / #82`**: neutralizes centralized `ESCALATION_SCHEMA_FIELDS` / `retryJustification` in `dsh-sandbox`, updated `escalationGuidance` and new `remoteDenialGuidance` in `dsh-tool-registry-ptc`, and both named-import orders for `stream-protocol` in desktop shell.
+- **Runtime `agent/request-finish` auto-retry (`lib/continue-retry.js`)**:
+  - Adds an `agent/request-finish` listener alongside legacy `agent/request-error`, strictly checking `reason.kind === "error" || reason.kind === "aborted"` before retrying transient failures so successful requests never loop, with full cleanup in `dispose()`.
+- **Redteam preset & subagent runtime (`presets/redteam/` / `lib/redteam/`)**:
+  - Removes retired `workflow-ptc`, `workflow-worker-thread`, `workflowEngine` isolation, and non-exported `tool-subagent-list-agents` from the template; adds `modelSelection: true` while retaining `modelSelectionSettings: true`, `maxDepth: 1`, `backgroundMode: continuable`, and disabled `tool-workflow` / `tool-ralph` for `0.2.x` leaf safety.
+  - Migrates existing user presets in-place via `migrateSubagentConfig` (disabling retired rows and adding `modelSelection: true` without overwriting user customizations, backed up to `.dshpurge.bak`).
+  - Updates `lib/redteam/tools.js` and `lib/redteam/ui.js` to support `subagents.listDescendants` (filtering parked `idle` agents via `ctx.get('agents')`) and 1-arg global `subagent/end` reservation cleanup.
+- **Verification**: added `tests/dsh-040-rc1-compat.test.mjs` (9 tests) and expanded `tests/redteam-preset-fields.test.mjs`; zero dead required anchors across `0.4.0-rc.1`, `0.3.0-rc.2`, and `0.2.2-rc.5` probes; isolated `0.4.0-rc.1` double-apply 64/64 idempotent with `hostPromptKeepsInject: true` and 42 modified `.js` files passing `node --check`; `npm run check:syntax` 97 files, `npm run check:client` in sync, `npm test` 212 passing / 1 skipped / 0 failing, and no-FTS5 check 8/8 passing.
+
+---
 # 3.0.4
 
 ## 中文
