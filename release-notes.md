@@ -1,3 +1,36 @@
+# 3.0.6
+
+## 中文
+
+- 版本 **3.0.6**：新增声明适配 **DeepSeek Harness 0.4.0-rc.2**（保留 `0.4.0-rc.1` / `0.3.x` / `0.2.x` 全量兼容），并集中修复两轮审查发现的请求重试去重、补丁防假绿与自检循环、子智能体接口复用及早期红队预设迁移边界问题。
+- **适配 `dsh 0.4.0-rc.2` 声明层（`package.json` / `README.md` / `README.zh-CN.md`）**：
+  - `package.json` `dshTarget` 新增 `0.4.0-rc.2`，中英文 README 顶部徽章、支持说明与适配范围表同步更新至 `0.4.0-rc.1 / 0.4.0-rc.2`。
+- **修复同一步连续重试去重（`lib/continue-retry.js`）**：
+  - `tryAutoRetry` 去重 key 拼入 `attemptId`（同时由 `agent/request-finish` 与 `agent/request-error` 透传），解决 `dsh 0.4.0` 同一步（`turn` / `step` 不变）连续瞬时错误只能重试 1 次、无法按 `retryMax` 执行的问题，并保持同一 `attemptId` 重复事件不重复重试。
+- **强化补丁 `forbid` 防假绿并避免可选补丁触发自检死循环（`lib/core.js`）**：
+  - `filePatchOutcome`、`applyPatches` 与 `rollupPatchStatus` 统一拦截多文件失配与半命中后仍残留 `forbid` 的情况，杜绝附属文件顶绿。
+  - `patchStatus` 新增 `softUnmatched` 计数：仅将必需补丁（`strictFiles || isHardAnchorPatch`）的 `forbid` 失配判为 `unmatched`，可选补丁（`optional: true`）收敛为 `skipped`，既不假绿成 `applied`，也与 `isPatchResultSoftOk` 放行口径一致，防止「应用放行重启 → 重启后 `asar-verify` 报 `patches_unmatched`」循环。
+- **收拢子智能体列表解析与早期预设迁移（`lib/redteam/`）**：
+  - `lib/redteam/settings.js` 抽出并导出共享的 `subagentListFn(ctx)` 与 `listSubagentChildren(ctx, rootId)`，移除 `tools.js` 与 `ui.js` 中的重复实现及硬编码方法名判断（统一兼容 `listChildren` / `listDescendants` 与 `agents` 实时态过滤）。
+  - `lib/redteam/subagent-config.js` 的 `migrateRow` 为早期缺失 `modelSelectionSettings` 的 `provider: spawn` / `toolName: subagent` 行补齐 `modelSelection: true`，同时尊重显式 `modelSelectionSettings: false` 不强开。
+- **验证**：`npm run check`（`check:syntax` 97 个文件通过、`check:client` 前端产物一致、`node --test` 213 通过 / 1 跳过 / 0 失败）；`0.4.0-rc.2` 隔离双遍 `apply` 64/64 幂等、`hostPromptKeepsInject: true`；`0.3.0-rc.2` 探针零回归。
+
+## English
+
+- **3.0.6** adds declared support for **DeepSeek Harness 0.4.0-rc.2** (preserving full compatibility with `0.4.0-rc.1`, `0.3.x`, and `0.2.x`) and resolves findings from two review passes covering retry deduplication, anti-false-green patch settlement, shared subagent listing, and legacy redteam preset migration.
+- **`dsh 0.4.0-rc.2` declaration layer (`package.json` / `README.md` / `README.zh-CN.md`)**:
+  - Adds `0.4.0-rc.2` to `package.json` `dshTarget` and updates both READMEs (top badge, callout, and compatibility table) to list `0.4.0-rc.1 / 0.4.0-rc.2`.
+- **Same-step retry deduplication (`lib/continue-retry.js`)**:
+  - Includes `attemptId` in `tryAutoRetry`'s deduplication key (forwarded from both `agent/request-finish` and `agent/request-error`) so repeated transient errors within the same `turn`/`step` in `dsh 0.4.0` retry up to `retryMax` while duplicate events with the same `attemptId` are still ignored.
+- **Stronger `forbid` anti-false-green guard & optional patch consistency (`lib/core.js`)**:
+  - Hardens `filePatchOutcome`, `applyPatches`, and `rollupPatchStatus` against multi-file drift and partial replacements that still leave `forbid` markers behind.
+  - Adds `softUnmatched` in `patchStatus` so `optional: true` patches with drifted `forbid` markers settle as `skipped` (matching `isPatchResultSoftOk`) rather than `applied` or `unmatched`, preventing an apply-restart-fail loop with post-restart `asar-verify`.
+- **Shared subagent listing & legacy preset migration (`lib/redteam/`)**:
+  - Exports `subagentListFn(ctx)` and `listSubagentChildren(ctx, rootId)` from `lib/redteam/settings.js`, removing duplicate `listChildren` / `listDescendants` checks and `agents` live-status filtering from `tools.js` and `ui.js`.
+  - Updates `migrateRow` in `lib/redteam/subagent-config.js` to add `modelSelection: true` on `spawn`/`subagent` rows missing `modelSelectionSettings` while respecting explicit `modelSelectionSettings: false`.
+- **Verification**: `npm run check` (97 syntax checks, client bundle in sync, `node --test` 213 passing / 1 skipped / 0 failing); isolated `0.4.0-rc.2` double-apply 64/64 idempotent with `hostPromptKeepsInject: true`; zero regressions on the `0.3.0-rc.2` probe.
+
+---
 # 3.0.5
 
 ## 中文
