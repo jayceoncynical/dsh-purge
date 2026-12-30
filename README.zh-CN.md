@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://github.com/jayceoncynical/dsh-purge"><img src="https://img.shields.io/github/stars/jayceoncynical/dsh-purge?logo=github&label=Stars" alt="GitHub stars"></a>
   <a href="https://github.com/jayceoncynical/dsh-purge/blob/master/LICENSE"><img src="https://img.shields.io/badge/license-MIT-65a30d?style=flat" alt="MIT license"></a>
-  <a href="https://www.deepseek.com/harness/"><img src="https://img.shields.io/badge/dsh-0.2.x%20%2F%200.3.0--rc.2%20%2F%200.4.0--rc.1-blue" alt="DSH"></a>
+  <a href="https://www.deepseek.com/harness/"><img src="https://img.shields.io/badge/dsh-0.2.x%20%2F%200.3.0--rc.2%20%2F%200.4.0--rc.2-blue" alt="DSH"></a>
   <br>
   <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13.0-339933?logo=node.js&logoColor=fff" alt="Node.js">
   <img src="https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=000" alt="JavaScript">
@@ -23,7 +23,7 @@
   <a href="README.md">English</a> | <a href="README.zh-CN.md">中文</a>
 </p>
 
-> **官方 Web 和官方桌面端都支持。** 官方 `dsh web` 用 profile `web`；官方桌面 EXE（DeepSeek Harness **0.2.0-rc.2 / 0.2.1-rc.2 / 0.2.1-rc.5 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5 / 0.3.0-rc.1 / 0.3.0-rc.2 / 0.4.0-rc.1**）用 profile `desktop`。两边分开安装、分开点「应用」。当前版本适配 dsh 0.4、0.3 与 0.2；更早的 dsh 用对应的老版本插件。社区桌面端不维护。
+> **官方 Web 和官方桌面端都支持。** 官方 `dsh web` 用 profile `web`；官方桌面 EXE（DeepSeek Harness **0.2.0-rc.2 / 0.2.1-rc.2 / 0.2.1-rc.5 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5 / 0.3.0-rc.1 / 0.3.0-rc.2 / 0.4.0-rc.1 / 0.4.0-rc.2**）用 profile `desktop`。两边分开安装、分开点「应用」。当前版本适配 dsh 0.4、0.3 与 0.2；更早的 dsh 用对应的老版本插件。社区桌面端不维护。
 >
 > 写进 profile 还不会改宿主。点会话标题旁的 **dsh-purge** → **清洗** → **应用**。成功会自动重启；补丁没打完不重启。重启后新开一轮对话，注入才进当前会话。
 >
@@ -100,7 +100,7 @@ Harness 不只是把问题交给模型。它还会在运行时改提示词、审
 
 | 宿主 | 用哪个版本 |
 | --- | --- |
-| dsh **0.4.0-rc.1**（官方桌面 / 官方 `dsh web`） | **3.0.5** 及以上，本页命令装的就是这一档 |
+| dsh **0.4.0-rc.1 / 0.4.0-rc.2**（官方桌面 / 官方 `dsh web`） | **3.0.5** 及以上，本页命令装的就是这一档 |
 | dsh **0.3.0-rc.1 / 0.3.0-rc.2**（官方桌面 / 官方 `dsh web`） | **3.0.5** 及以上；同时保留 0.4 / 0.3 / 0.2 三代锚点 |
 | dsh **0.2.0-rc.2 / 0.2.1-rc.2 / 0.2.1-rc.5 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5** | **2.0.x** 也行；3.0.5 同时保留三代锚点，升上去照样打得上 |
 | dsh **0.1.7**（含 rc.1 / rc.2） | **1.1.39** 及更早，见[上游 Releases](https://github.com/YuJunZhiXue/dsh-purge/releases) |

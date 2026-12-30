@@ -232,6 +232,8 @@ test("存量 3.0.4 用户预设平滑就地迁移：禁用 workflow-ptc 与 tool
     "- id: delegation",
     "  name: cordis:group",
     "  group: true",
+    "  isolate:",
+    "    workflowEngine: true",
     "  config:",
     "    - id: tool-subagent-control",
     "      name: '@deepseek-ai/dsh-tool-subagent-control'",
@@ -290,5 +292,40 @@ test("存量 3.0.4 用户预设平滑就地迁移：禁用 workflow-ptc 与 tool
     assert.equal(flat.find((row) => row.id === id)?.disabled, true, `${id} 必须被就地禁用`);
   }
   const spawn = toolRows(def).find((row) => row.config?.toolName === "subagent");
+  const fork = toolRows(def).find((row) => row.config?.toolName === "subagent_fork");
   assert.equal(spawn?.config?.modelSelection, true, "迁移后应补齐 modelSelection: true");
+  assert.equal(fork?.config?.modelSelection, undefined, "fork 行不应补 modelSelection");
+});
+
+test("早期无 modelSelectionSettings 的预设仍补齐 modelSelection，显式 false 则尊重用户关闭", async () => {
+  const { migrateSubagentConfig } = await import("../lib/redteam/subagent-config.js");
+  const early020 = [
+    "- id: tool-subagent",
+    "  name: '@deepseek-ai/dsh-tool-subagent'",
+    "  config:",
+    "    provider: spawn",
+    "    toolName: subagent",
+    "    maxDepth: 1",
+    "    backgroundMode: continuable",
+    "- id: tool-subagent-fork",
+    "  name: '@deepseek-ai/dsh-tool-subagent'",
+    "  config:",
+    "    provider: fork",
+    "    toolName: subagent_fork",
+    "    maxDepth: 1",
+    "    backgroundMode: continuable",
+    "",
+  ].join("\n");
+  const outEarly = migrateSubagentConfig(early020, presetDir);
+  assert.equal(outEarly.error, "");
+  assert.equal(outEarly.changed, true);
+  const rowsEarly = comp.readCompositionRows(outEarly.text, presetDir);
+  assert.equal(rowsEarly[0].config.modelSelection, true, "早期无旧选模字段的 spawn 行应补齐 modelSelection: true");
+  assert.equal(rowsEarly[1].config.modelSelection, undefined, "fork 行不应补 modelSelection");
+
+  const optedOut = early020.replace("    maxDepth: 1\n", "    modelSelectionSettings: false\n    maxDepth: 1\n");
+  const outOptOut = migrateSubagentConfig(optedOut, presetDir);
+  assert.equal(outOptOut.error, "");
+  const rowsOptOut = comp.readCompositionRows(outOptOut.text, presetDir);
+  assert.equal(rowsOptOut[0].config.modelSelection, undefined, "显式关闭 modelSelectionSettings: false 时不得强开");
 });

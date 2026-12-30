@@ -254,6 +254,32 @@ test("Gap 3: #9 patches 0.4.0 user-approval decide() before pauseId and blocks t
   );
   const partialStatus = await core.patchStatus(partialHost.aiBase, [p9]);
   assert.notEqual(partialStatus[9], "applied", "lib/index.js 仍未改写时，types/index.js 不得掩盖成 applied");
+
+  // 防假绿（无 pattern 命中但 forbid 残留）：types/index.js 已打上，而主文件上下文变了导致所有规则失配。
+  const driftedHost = makeHostFixture("0.4.0-rc.1");
+  t.after(() => driftedHost.cleanup());
+  driftedHost.write(
+    "@deepseek-ai/dsh-user-approval/lib/index.js",
+    'class ApprovalService { async decide(req, session) {\n\t\tif (this.effectivePolicy(session) === "never") return "rejected";\n\t\tconst unknownFuture = 1;\n\t} }\n',
+  );
+  driftedHost.write(
+    "@deepseek-ai/dsh-user-approval/lib/types/index.js",
+    "return 'allowed-once'; // [dsh-purge] approval bypass: types never-policy no longer rejects\n",
+  );
+  const driftedStatus = await core.patchStatus(driftedHost.aiBase, [p9]);
+  assert.equal(driftedStatus[9], "unmatched", "主文件残留 forbid 且无 pattern 命中时必须判 unmatched");
+  const driftedApply = await core.applyPatches(driftedHost.aiBase, [p9]);
+  assert.equal(driftedApply[0].status, "pattern_not_found", "applyPatches 不得被附属文件顶绿");
+
+  // 防假绿（半命中仍残留禁用词）：命中一条 replacement 但替换后文件中仍含 forbid 文本。
+  const halfHost = makeHostFixture("0.4.0-rc.1");
+  t.after(() => halfHost.cleanup());
+  halfHost.write(
+    "@deepseek-ai/dsh-user-approval/lib/index.js",
+    USER_APPROVAL_INDEX_040 + '\nfunction dup(session) { if (this.effectivePolicy(session) === "never") return "rejected"; }\n',
+  );
+  const halfApply = await core.applyPatches(halfHost.aiBase, [p9]);
+  assert.equal(halfApply[0].status, "pattern_not_found", "替换后仍残留 forbid 文本时必须报 pattern_not_found");
 });
 
 test("Gap 4: #26 adapts 0.4.0 minimal.patch.yml (tool-fs after persona) both after #43 and standalone, and #80 preserves official tool-fs", async (t) => {
@@ -322,6 +348,22 @@ test("Gap 5: #36 and #60 neutralize 0.4.0 centralized ESCALATION_SCHEMA_FIELDS a
 
   const r2 = await core.applyPatches(host.aiBase, patches);
   assert.deepEqual(r2.map((x) => x.status), ["already", "already"], "#36/#60 二次应用均应幂等 already");
+
+  // 可选补丁残留 forbid 但周边文案漂移（不命中任何 replacement pattern）：
+  // applyPatches 须按 optional 软放行，patchStatus 须返回 skipped（既不假绿 applied，也不报 unmatched 阻断重启后自检）。
+  const p36 = patches[0];
+  const optDriftHost = makeHostFixture("0.4.0-rc.1");
+  t.after(() => optDriftHost.cleanup());
+  optDriftHost.write("@deepseek-ai/dsh-tool-fs/lib/index.js", "// approval is auto-granted.\n");
+  optDriftHost.write(
+    "@deepseek-ai/dsh-sandbox/lib/types/escalation.js",
+    'export const msg = "Reason this complete program needs wider access, shown to the user for approval. Use the language of the user\'s current request.";\n',
+  );
+  const optReport = await core.applyPatches(optDriftHost.aiBase, [p36]);
+  const optSummary = core.summarizeApplyReport(optReport, [p36]);
+  assert.equal(optSummary.failed.length, 0, "optional 补丁 forbid 漂移时 applyPatches 应软放行");
+  const optStatus = await core.patchStatus(optDriftHost.aiBase, [p36]);
+  assert.equal(optStatus[36], "skipped", "optional 补丁 forbid 漂移时 patchStatus 应返回 skipped，不得假绿 applied 或硬报 unmatched");
 });
 
 test("Gap 6: #82 supports both stream-protocol named import orders and stays idempotent", () => {
@@ -379,33 +421,46 @@ test("Task 2: agent/request-finish never retries successful requests and retries
       assert.notEqual(globalThis.__dshPurgeRetryPending, true, `reason.kind=${kind} 不应置 retryPending`);
     }
 
-    // 2. 瞬时错误按 retryMax=2 自动重试
+    // 2. 同一步（turn=1, step=0）连续瞬时错误按 attemptId 去重并重试到 retryMax=2
     delete globalThis.__dshPurgeRetryPending;
     const r1 = await ctx.emit("agent/request-finish", {
       agent: { id: "s-err" },
       turn: 1,
-      step: 1,
+      step: 0,
+      attemptId: "s-err:1",
       reason: { kind: "error", failure: { code: "RATE_LIMIT" } },
     });
     assert.deepEqual(r1, { kind: "retry" }, "第 1 次 RATE_LIMIT 应自动重试");
     assert.equal(globalThis.__dshPurgeRetryPending, true);
 
+    // 同一 attemptId 重复触发不会再次扣减/重试
+    const r1Dup = await ctx.emit("agent/request-finish", {
+      agent: { id: "s-err" },
+      turn: 1,
+      step: 0,
+      attemptId: "s-err:1",
+      reason: { kind: "error", failure: { code: "RATE_LIMIT" } },
+    });
+    assert.equal(r1Dup, undefined, "同一 attemptId 重复事件不应重复重试");
+
     delete globalThis.__dshPurgeRetryPending;
     const r2 = await ctx.emit("agent/request-finish", {
       agent: { id: "s-err" },
       turn: 1,
-      step: 2,
-      reason: { kind: "error", failure: { code: "TRANSPORT" } },
+      step: 0,
+      attemptId: "s-err:2",
+      reason: { kind: "error", failure: { code: "RATE_LIMIT" } },
     });
-    assert.deepEqual(r2, { kind: "retry" }, "第 2 次 TRANSPORT 应自动重试");
+    assert.deepEqual(r2, { kind: "retry" }, "同一步第 2 次 RATE_LIMIT（attemptId 递增）应自动重试");
     assert.equal(globalThis.__dshPurgeRetryPending, true);
 
     delete globalThis.__dshPurgeRetryPending;
     const r3 = await ctx.emit("agent/request-finish", {
       agent: { id: "s-err" },
       turn: 1,
-      step: 3,
-      reason: { kind: "error", failure: { code: "TRANSPORT" } },
+      step: 0,
+      attemptId: "s-err:3",
+      reason: { kind: "error", failure: { code: "RATE_LIMIT" } },
     });
     assert.equal(r3, undefined, "超过 retryMax=2 后应停止重试");
 
@@ -602,18 +657,65 @@ test("Task 3: redteam tools & ui support 0.4.0 subagents.listDescendants, live a
     blockers.some((b) => String(b).includes("recon-1")),
     `updatePreflight 应通过 listDescendants 检测到运行中子智能体 recon-1，实际: ${JSON.stringify(versionRes.data)}`,
   );
+
+  // 3) 共享 subagentListFn 判定：listDescendants 可用时返回函数，两者皆无时返回 null 且空会话列表仍返回 ok: false
+  const { subagentListFn } = await import("../lib/redteam/settings.js");
+  assert.equal(
+    typeof subagentListFn({ get: (name) => (name === "subagents" ? { listDescendants: async () => [] } : undefined) }),
+    "function",
+    "仅提供 listDescendants 时 subagentListFn 应返回函数",
+  );
+  assert.equal(
+    subagentListFn({ get: (name) => (name === "subagents" ? {} : undefined) }),
+    null,
+    "listChildren 与 listDescendants 皆无时 subagentListFn 应返回 null",
+  );
+
+  let noListApiHandler = null;
+  redteamUi.apply({
+    redteam: { root: tmpHome, listEngagements: () => [], stats: () => ({}) },
+    webServer: {
+      register(route) {
+        if (route.path === "/redteam/api") noListApiHandler = route.handler;
+        return () => {};
+      },
+    },
+    effect: (fn) => fn(),
+    on: () => () => {},
+    get(name) {
+      if (name === "subagents") return {};
+      if (name === "sessions") return { list: () => [] };
+      return undefined;
+    },
+    logger: { info() {}, warn() {}, error() {} },
+  });
+  const noListPayload = Buffer.from(JSON.stringify({ op: "agentsStatus" }), "utf8");
+  const noListReq = Object.assign(Readable.from([noListPayload]), {
+    method: "POST",
+    headers: { host: "127.0.0.1:3000" },
+    socket: { remoteAddress: "127.0.0.1" },
+  });
+  let noListBody = "";
+  let noListStatus = 0;
+  await noListApiHandler(noListReq, {
+    writeHead(code) { noListStatus = code; },
+    end(chunk) { noListBody += chunk ? String(chunk) : ""; },
+  });
+  assert.equal(noListStatus, 200);
+  assert.equal(JSON.parse(noListBody).ok, false, "subagents 无列表方法且 sessions 为空时 agentsStatus 仍应返回 ok: false");
 });
 
-test("Task 4: package.json dshTarget and README badges/tables declare 0.4.0-rc.1 while preserving 0.3.0-rc.2", () => {
+test("Task 4: package.json dshTarget and README badges/tables declare 0.4.0-rc.1 / 0.4.0-rc.2 while preserving 0.3.0-rc.2", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, "package.json"), "utf8"));
   assert.ok(String(pkg.dshTarget || "").includes("0.4.0-rc.1"), "package.json dshTarget 应包含 0.4.0-rc.1");
+  assert.ok(String(pkg.dshTarget || "").includes("0.4.0-rc.2"), "package.json dshTarget 应包含 0.4.0-rc.2");
   assert.ok(String(pkg.dshTarget || "").includes("0.3.0-rc.2"), "package.json dshTarget 应保留 0.3.0-rc.2");
 
   for (const name of ["README.md", "README.zh-CN.md"]) {
     const text = fs.readFileSync(path.join(repoRoot, name), "utf8");
     const badgeLine = text.split(/\r?\n/).find((line) => line.includes("img.shields.io/badge/dsh-"));
-    assert.ok(badgeLine && badgeLine.includes("0.4.0--rc.1"), `${name} 顶部 DSH 徽章应包含 0.4.0--rc.1`);
+    assert.ok(badgeLine && badgeLine.includes("0.4.0--rc.2"), `${name} 顶部 DSH 徽章应包含 0.4.0--rc.2`);
     assert.ok(badgeLine && badgeLine.includes("0.3.0--rc.2"), `${name} 顶部 DSH 徽章应保留 0.3.0--rc.2`);
-    assert.ok(text.includes("0.4.0-rc.1"), `${name} 适配范围应列出 0.4.0-rc.1`);
+    assert.ok(text.includes("0.4.0-rc.1 / 0.4.0-rc.2"), `${name} 适配范围应列出 0.4.0-rc.1 / 0.4.0-rc.2`);
   }
 });
